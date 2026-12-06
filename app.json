@@ -17,41 +17,31 @@
           ]
         }
       ],
-      [
-        "expo-calendar",
-        {
-          "calendarPermission": "The app needs to access your calendar."
-        }
-      ],
       "expo-router",
       [
-        "react-native-audio-api",
+        "expo-build-properties",
         {
-          "iosBackgroundMode": true,
-          "iosMicrophonePermission": "This app requires access to the microphone to record audio.",
-          "androidPermissions": [
-            "android.permission.MODIFY_AUDIO_SETTINGS",
-            "android.permission.FOREGROUND_SERVICE",
-            "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-            "android.permission.RECORD_AUDIO"
-          ],
-          "androidForegroundService": true,
-          "androidFSTypes": ["mediaPlayback"]
+          "ios": {
+            "deploymentTarget": "17.0"
+          },
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icons/splash.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
         }
       ]
     ],
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/icons/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.meme.generator",
-      "infoPlist": {
-        "NSMicrophoneUsageDescription": "This app needs access to your microphone to record audio."
-      },
       "entitlements": {
         "com.apple.developer.kernel.increased-memory-limit": true
       }
@@ -61,11 +51,7 @@
         "foregroundImage": "./assets/icons/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.meme.generator",
-      "permissions": [
-        "android.permission.READ_CALENDAR",
-        "android.permission.WRITE_CALENDAR"
-      ]
+      "package": "com.meme.generator"
     },
     "web": {
       "favicon": "./assets/icons/favicon.png"
