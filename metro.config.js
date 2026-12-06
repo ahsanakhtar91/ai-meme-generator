@@ -1,7 +1,4 @@
 const { getDefaultConfig } = require('expo/metro-config');
-const {
-  wrapWithAudioAPIMetroConfig,
-} = require('react-native-audio-api/metro-config');
 
 const config = getDefaultConfig(__dirname);
 
@@ -13,10 +10,8 @@ config.transformer = {
 };
 config.resolver = {
   ...resolver,
-  assetExts: resolver.assetExts.filter((ext) => ext !== 'svg'),
+  assetExts: [...resolver.assetExts.filter((ext) => ext !== 'svg'), 'pte'],
   sourceExts: [...resolver.sourceExts, 'svg'],
 };
 
-config.resolver.assetExts.push('pte');
-
-module.exports = wrapWithAudioAPIMetroConfig(config);
+module.exports = config;
