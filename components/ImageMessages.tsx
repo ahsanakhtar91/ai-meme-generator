@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react';
+import { useRef } from 'react';
 import { FlatList, StyleSheet, View, Text } from 'react-native';
 import AnimatedChatLoading from './AnimatedChatLoading';
 import ColorPalette from '../colors';
@@ -20,15 +20,6 @@ const STATUS: Record<GenerationPhase, string> = {
 export default function ImageMessages({ chatHistory, phase }: ImageMessagesComponentProps) {
   const isGenerating = phase !== 'idle';
   const flatListRef = useRef<FlatList>(null);
-
-  useEffect(() => {
-    // Scroll to bottom when new messages are added
-    if (chatHistory.length > 0 || isGenerating) {
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
-    }
-  }, [chatHistory.length, isGenerating, phase]);
 
   const renderItem = ({ item }: { item: ImageMessage }) => (
     <ImageMessageItem message={item} />
@@ -57,6 +48,10 @@ export default function ImageMessages({ chatHistory, phase }: ImageMessagesCompo
         ListFooterComponent={renderFooter}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        // Keep the newest meme in view as content grows (new message, footer, keyboard).
+        onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
       />
     </View>
   );

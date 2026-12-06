@@ -23,6 +23,8 @@ interface ImageMessageItemProps {
 
 const { width: screenWidth } = Dimensions.get('window');
 
+const MEME_TEXT_FIT = { numberOfLines: 2, adjustsFontSizeToFit: true, minimumFontScale: 0.4 } as const;
+
 const ImageMessageItem = memo(({ message }: ImageMessageItemProps) => {
   return (
     <View
@@ -50,11 +52,17 @@ const ImageMessageItem = memo(({ message }: ImageMessageItemProps) => {
                 style={styles.generatedImage}
                 resizeMode="contain"
               />
+              {/* At most 2 lines per caption, shrinking the font to fit, so the
+                  text never covers more than the top and bottom of the picture. */}
               {message.topText && (
-                <Text style={styles.topMemeText}>{message.topText}</Text>
+                <Text style={styles.topMemeText} {...MEME_TEXT_FIT}>
+                  {message.topText}
+                </Text>
               )}
               {message.bottomText && (
-                <Text style={styles.bottomMemeText}>{message.bottomText}</Text>
+                <Text style={styles.bottomMemeText} {...MEME_TEXT_FIT}>
+                  {message.bottomText}
+                </Text>
               )}
             </View>
           </>
@@ -115,8 +123,8 @@ const styles = StyleSheet.create({
   },
   imageContainer: {
     position: 'relative',
-    width: screenWidth * 0.6,
-    height: screenWidth * 0.6,
+    width: screenWidth * 0.75,
+    height: screenWidth * 0.75,
   },
   generatedImage: {
     width: '100%',
@@ -125,12 +133,13 @@ const styles = StyleSheet.create({
   },
   topMemeText: {
     position: 'absolute',
-    top: 15,
+    top: 8,
     left: 0,
     right: 0,
     textAlign: 'center',
     color: 'white',
-    fontSize: 24,
+    fontSize: 26,
+    lineHeight: 30,
     fontWeight: '900',
     textTransform: 'uppercase',
     textShadowColor: 'black',
@@ -142,12 +151,13 @@ const styles = StyleSheet.create({
   },
   bottomMemeText: {
     position: 'absolute',
-    bottom: 15,
+    bottom: 8,
     left: 0,
     right: 0,
     textAlign: 'center',
     color: 'white',
-    fontSize: 24,
+    fontSize: 26,
+    lineHeight: 30,
     fontWeight: '900',
     textTransform: 'uppercase',
     textShadowColor: 'black',

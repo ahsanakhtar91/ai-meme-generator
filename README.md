@@ -1,6 +1,6 @@
 # AI Meme Generator
 
-A **React Native** mobile app that generates memes using **on-device AI inference** (**Local AI**) powered by **Meta's ExecuTorch** runtime (`react-native-executorch` lib). Combines **Llama 3.2 LLM** for text generation and **SDXS** (a fast, single-step Stable Diffusion model) for image generation - all running locally on **iOS** and **Android**. No cloud APIs, runs fully offline, privacy-first.
+A **React Native** mobile app that generates memes using **on-device AI inference** (**Local AI**) powered by **Meta's ExecuTorch** runtime (`react-native-executorch` lib). Combines the **LFM2.5** LLM for text generation and **SDXS** (a fast, single-step Stable Diffusion model) for image generation - all running locally on **iOS** and **Android**. No cloud APIs, runs fully offline, privacy-first.
 
 <p align="center">
   <img height="350" alt="Loading Screen" src="https://github.com/user-attachments/assets/1eadac66-6e3c-41c6-a820-d1fecf202815" />
@@ -13,7 +13,7 @@ A **React Native** mobile app that generates memes using **on-device AI inferenc
 ## Features
 
 - **On-Device AI Inference** - All AI models run locally on your device for privacy and offline capability
-- **AI Text Generation** - Uses Llama 3.2 1B (SpinQuant) to generate witty meme captions based on your prompt
+- **AI Text Generation** - Uses LFM2.5 1.2B Instruct to write short, witty meme captions based on your prompt; captions that just repeat the prompt or run too long are regenerated
 - **AI Image Generation** - Uses SDXS-512 DreamShaper (single-step Stable Diffusion) to create meme images directly on your phone
 - **Chat Interface** - Simple conversational UI to describe your meme idea and get instant results
 - **Cross-Platform** - Works on both iOS and Android
@@ -21,15 +21,15 @@ A **React Native** mobile app that generates memes using **on-device AI inferenc
 ## How It Works
 
 1. **Describe your meme** - Enter a prompt describing the meme you want to create
-2. **AI generates text** - Llama 3.2 writes the top and bottom text, plus a short description of the picture
+2. **AI generates text** - LFM2.5 writes the top and bottom text (up to 6 words each), plus a short description of the picture
 3. **AI generates image** - SDXS draws that picture in a single diffusion step
-4. **View your meme** - The generated image is displayed with the AI-generated captions overlaid
+4. **View your meme** - The generated image is displayed with the captions overlaid, auto-sized so they never cover the picture
 
 ## Tech Stack
 
 - **React Native 0.88** with **Expo SDK 58**
 - **[react-native-executorch](https://github.com/software-mansion/react-native-executorch)** 0.11 - On-device AI inference
-- **Llama 3.2 1B SpinQuant** - Text generation model
+- **LFM2.5 1.2B Instruct** (Liquid AI) - Text generation model
 - **SDXS-512 DreamShaper** - Single-step text-to-image model
 - **TypeScript** for type safety
 
@@ -79,7 +79,7 @@ components/
 ├── ImageMessageItem.tsx # Individual meme message component
 ├── Spinner.tsx        # Loading indicator with download progress
 utils/
-├── memeText.ts        # Parses the LLM reply into top/bottom text and a scene
+├── memeText.ts        # Parses and checks the LLM reply: top/bottom text and a scene
 ├── png.ts             # Encodes generated pixels to PNG for display
 ```
 

@@ -5,8 +5,67 @@ export interface MemeText {
   scene: string;
 }
 
+/** Longest line, in words, that still reads well on a meme. */
+export const MAX_LINE_WORDS = 6;
+
+const words = (text: string) => text.toLowerCase().match(/[a-z0-9']+/g) ?? [];
+const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+/**
+ * True when the caption adds nothing beyond the user's own words, e.g. prompt
+ * "coffee break" giving "COFFEE BREAK / COFFEE".
+ */
+export function isEchoOfPrompt(meme: MemeText, userPrompt: string): boolean {
+  const promptWords = new Set(words(userPrompt));
+  const captionWords = words(`${meme.topText} ${meme.bottomText}`);
+  return captionWords.every((word) => promptWords.has(word));
+}
+
+/** True when either line is too long to read at a glance on the image. */
+export function isTooLong(meme: MemeText): boolean {
+  return wordCount(meme.topText) > MAX_LINE_WORDS || wordCount(meme.bottomText) > MAX_LINE_WORDS;
+}
+
+/** Total caption length in words; used to pick the shorter of two attempts. */
+export function captionLength(meme: MemeText): number {
+  return wordCount(meme.topText) + wordCount(meme.bottomText);
+}
+
+// Words a punchline often starts with: a good place to split one long line.
+const BREAK_WORDS = ['BUT', 'WHEN', 'THEN', 'AND', 'WHILE', 'BECAUSE', 'SO'];
+
+/**
+ * Splits a caption that landed entirely on one line into top and bottom,
+ * preferring punctuation or a word like "BUT" near the middle.
+ */
+function splitLine(line: string): [string, string] {
+  const tokens = line.split(/\s+/).filter(Boolean);
+  const mid = tokens.length / 2;
+  let best = Math.ceil(mid);
+  let bestScore = Infinity;
+  for (let i = 1; i < tokens.length; i++) {
+    const breaksAfterPunctuation = /[,.;:!?]$/.test(tokens[i - 1]);
+    const breaksBeforeWord = BREAK_WORDS.includes(tokens[i]);
+    if (!breaksAfterPunctuation && !breaksBeforeWord) continue;
+    const score = Math.abs(i - mid);
+    if (score < bestScore && score <= tokens.length / 4) {
+      best = i;
+      bestScore = score;
+    }
+  }
+  const strip = (s: string) => s.replace(/[,;:]$/, '');
+  return [strip(tokens.slice(0, best).join(' ')), tokens.slice(best).join(' ')];
+}
+
+function balance(meme: MemeText): MemeText {
+  const { topText, bottomText } = meme;
+  if (bottomText || wordCount(topText) <= 4) return meme;
+  const [top, bottom] = splitLine(topText);
+  return { ...meme, topText: top, bottomText: bottom };
+}
+
 const clean = (text: unknown) =>
-  typeof text === 'string' ? text.replace(/["|]/g, '').trim().toUpperCase() : '';
+  typeof text === 'string' ? text.replace(/["|]/g, '').replace(/\s+/g, ' ').trim().toUpperCase() : '';
 
 /**
  * Parses the LLM reply. Expects a JSON object with `top`, `bottom` and `scene`,
@@ -14,6 +73,10 @@ const clean = (text: unknown) =>
  * model doesn't always follow the format.
  */
 export function parseMemeText(reply: string, userPrompt: string): MemeText {
+  return balance(parseRaw(reply, userPrompt));
+}
+
+function parseRaw(reply: string, userPrompt: string): MemeText {
   const json = reply.match(/\{[\s\S]*\}/);
   if (json) {
     try {
@@ -49,14 +112,5 @@ export function parseMemeText(reply: string, userPrompt: string): MemeText {
     };
   }
 
-  const words = text.split(/\s+/).filter(Boolean);
-  if (words.length > 6) {
-    const half = Math.ceil(words.length / 2);
-    return {
-      topText: clean(words.slice(0, half).join(' ')),
-      bottomText: clean(words.slice(half).join(' ')),
-      scene: userPrompt,
-    };
-  }
   return { topText: clean(text), bottomText: '', scene: userPrompt };
 }
