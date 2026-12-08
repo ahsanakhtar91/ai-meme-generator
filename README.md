@@ -3,11 +3,13 @@
 A **React Native** mobile app that generates memes using **on-device AI inference** (**Local AI**) powered by **Meta's ExecuTorch** runtime (`react-native-executorch` lib). Combines the **Gemma 4** LLM for text generation and **SDXS** (a fast, single-step Stable Diffusion model) for image generation - all running locally on **iOS** and **Android**. No cloud APIs, runs fully offline, privacy-first.
 
 <p align="center">
-  <img height="350" alt="Loading Screen" src="https://github.com/user-attachments/assets/1eadac66-6e3c-41c6-a820-d1fecf202815" />
-  <img height="350" alt="Home Screen" src="https://github.com/user-attachments/assets/df6dffd1-19fb-4b8d-aea4-bb9f3a55001f" />
-  <img height="350" alt="Generating Meme" src="https://github.com/user-attachments/assets/4a12f9a5-1969-4fca-b504-1343c67cfc63" />
-  <img height="350" alt="Generated Meme 1" src="https://github.com/user-attachments/assets/507a28f0-ccfe-48d9-98d2-cef68c70394b" />
-  <img height="350" alt="Generated Meme 2" src="https://github.com/user-attachments/assets/21086ec0-316d-42b7-a69b-3b0b535501ac" />
+  <img height="400" alt="Loading Models" src="https://github.com/user-attachments/assets/c96a9c65-9e69-41ba-bfd1-5070187bbfd9" />
+  <img height="400" alt="Home Screen" src="https://github.com/user-attachments/assets/7efc9afa-47fd-44f4-8512-cc066736fc59" />
+  <img height="400" alt="Typing a topic" src="https://github.com/user-attachments/assets/1cbf8d83-c502-4a56-b523-d138755d899e" />
+  <img height="400" alt="Generating Meme 1" src="https://github.com/user-attachments/assets/3905e54d-25f2-4aa3-b625-897367f557cb" />
+  <img height="400" alt="Generated Meme 1" src="https://github.com/user-attachments/assets/95d7f9ce-a8e5-4fc3-960c-8dddcdf1f7c3" />
+  <img height="400" alt="Generated Meme 2 (with history)" src="https://github.com/user-attachments/assets/c3d0705a-fde0-41ae-b70a-7d43797111b0" />
+  <img height="400" alt="Sidebar (preserved chats)" src="https://github.com/user-attachments/assets/f59eb525-2251-4d64-8ca6-87abd6a3e16b" />
 </p>
 
 ## Features
@@ -39,7 +41,7 @@ A **React Native** mobile app that generates memes using **on-device AI inferenc
 
 - Node.js 22.13+ (or 24.3+)
 - Yarn
-- Xcode (for iOS development; iOS 17+ device or simulator)
+- Xcode (for iOS development; iOS 17+ device or simulator — on Xcode 27, simulators open in Device Hub)
 - Android Studio (for Android development; Android 8.0 / API 26+)
 
 Expo Go is not supported: the app uses native modules, so it runs as a development build (`expo run:ios` / `expo run:android`).
