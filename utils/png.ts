@@ -1,4 +1,3 @@
-import { File, Paths } from 'expo-file-system';
 import type { ImageBuffer } from 'react-native-executorch/cv';
 
 // Minimal PNG encoder for the raw pixel buffers react-native-executorch returns.
@@ -100,11 +99,4 @@ export function encodePng(image: ImageBuffer): Uint8Array {
   endChunk(crcStart);
 
   return out;
-}
-
-/** Encodes the image as PNG into the cache directory and returns its file:// URI. */
-export async function saveImageToCache(image: ImageBuffer): Promise<string> {
-  const file = new File(Paths.cache, `meme-${Date.now()}.png`);
-  await file.write(encodePng(image));
-  return file.uri;
 }

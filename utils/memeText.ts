@@ -10,7 +10,7 @@ export const MAX_LINE_WORDS = 6;
 
 // A format label at the start of a line: "NOBODY:", "POV:", "ALSO ME AT 3AM:".
 const LABEL = /^[A-Z0-9' ]{1,20}:\s*/i;
-const stripLabel = (line: string) => line.replace(LABEL, '');
+export const stripLabel = (line: string) => line.replace(LABEL, '');
 
 const words = (text: string) => text.toLowerCase().match(/[a-z0-9']+/g) ?? [];
 /** Words in a line, not counting its format label. */
@@ -86,10 +86,14 @@ const clean = (text: unknown) =>
  * model doesn't always follow the format.
  */
 export function parseMemeText(reply: string, userPrompt: string): MemeText {
-  return balance(parseRaw(reply, userPrompt));
+  const meme = balance(parseRaw(reply));
+  // Without a scene, draw the caption itself: the user's text may be a request
+  // such as "make it funnier" rather than something to picture.
+  const caption = `${stripLabel(meme.topText)} ${stripLabel(meme.bottomText)}`.trim().toLowerCase();
+  return { ...meme, scene: meme.scene || caption || userPrompt };
 }
 
-function parseRaw(reply: string, userPrompt: string): MemeText {
+function parseRaw(reply: string): MemeText {
   const json = reply.match(/\{[\s\S]*\}/);
   if (json) {
     try {
@@ -98,7 +102,7 @@ function parseRaw(reply: string, userPrompt: string): MemeText {
       const bottomText = clean(parsed.bottom);
       const scene = typeof parsed.scene === 'string' ? parsed.scene.trim() : '';
       if (topText || bottomText) {
-        return { topText, bottomText, scene: scene || userPrompt };
+        return { topText, bottomText, scene };
       }
     } catch {
       // Malformed JSON: pull out the fields individually.
@@ -107,7 +111,7 @@ function parseRaw(reply: string, userPrompt: string): MemeText {
       const topText = clean(field('top'));
       const bottomText = clean(field('bottom'));
       if (topText || bottomText) {
-        return { topText, bottomText, scene: field('scene')?.trim() || userPrompt };
+        return { topText, bottomText, scene: field('scene')?.trim() ?? '' };
       }
     }
   }
@@ -121,9 +125,9 @@ function parseRaw(reply: string, userPrompt: string): MemeText {
     return {
       topText: clean(parts[0]),
       bottomText: parts.length > 1 ? clean(parts[parts.length - 1]) : '',
-      scene: userPrompt,
+      scene: '',
     };
   }
 
-  return { topText: clean(text), bottomText: '', scene: userPrompt };
+  return { topText: clean(text), bottomText: '', scene: '' };
 }

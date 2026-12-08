@@ -1,40 +1,29 @@
+import { StatusBar } from 'expo-status-bar';
 import { Drawer } from 'expo-router/drawer';
 import ColorPalette from '../colors';
+import ConversationDrawer from '../components/ConversationDrawer';
+import { ConversationsProvider } from '../store/conversations';
 
-export default function _layout() {
+export default function RootLayout() {
   return (
-    <Drawer
-      screenOptions={{
-        drawerActiveTintColor: ColorPalette.accent,
-        drawerInactiveTintColor: ColorPalette.textMuted,
-        drawerStyle: {
-          backgroundColor: ColorPalette.backgroundLight,
-        },
-        headerTintColor: ColorPalette.textSecondary,
-        headerStyle: {
-          backgroundColor: ColorPalette.background,
-          shadowColor: 'transparent',
-          elevation: 0,
-          borderBottomWidth: 1,
-          borderBottomColor: 'rgba(0, 212, 255, 0.1)',
-        },
-        headerTitleStyle: { 
-          color: ColorPalette.textSecondary,
-          fontWeight: '600',
-        },
-      }}
-    >
-      <Drawer.Screen
-        name="index"
-        options={{
-          drawerLabel: 'Meme Generator',
-          title: 'Meme Generator',
-          headerTitleStyle: { 
-            color: ColorPalette.textSecondary,
-            fontWeight: '600',
+    <ConversationsProvider>
+      <StatusBar style="light" />
+      <Drawer
+        drawerContent={(props) => <ConversationDrawer {...props} />}
+        screenOptions={{
+          // The chat screen draws its own header with history and new-chat buttons.
+          headerShown: false,
+          drawerType: 'front',
+          drawerStyle: {
+            width: 300,
+            backgroundColor: ColorPalette.surface,
           },
+          overlayColor: 'rgba(0, 0, 0, 0.55)',
+          sceneStyle: { backgroundColor: ColorPalette.background },
         }}
-      />
-    </Drawer>
+      >
+        <Drawer.Screen name="index" options={{ title: 'Meme Generator' }} />
+      </Drawer>
+    </ConversationsProvider>
   );
 }

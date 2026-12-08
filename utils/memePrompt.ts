@@ -1,6 +1,6 @@
 import type { ChatMessage } from 'react-native-executorch/llm';
 
-import type { MemeText } from './memeText';
+import { stripLabel, type MemeText } from './memeText';
 
 /**
  * Meme formats the LLM fills in. A small model is bad at inventing a joke from
@@ -81,6 +81,7 @@ Rules:
 - The bottom line must surprise: it is the twist, not a restatement of the top line.
 - If the topic is a place, person or thing, joke about a relatable everyday experience with it.
 - If the topic is a long description or an instruction, find its main subject and make the meme about that.
+- A message may include the previous meme of the chat. If the topic asks to change it ("make it funnier", "about cats instead", "shorter"), write a new meme on the previous meme's subject that does what was asked, with a new joke: do not reuse its lines. If the topic is a new subject, ignore the previous meme.
 - "scene": a photo that illustrates the joke, at most 15 words: one main subject first, then what it is doing and where. Only visible things; no feelings, text or screens full of writing.`;
 
 /** Adds the format's labels to the model's lines. */
@@ -96,8 +97,17 @@ export function applyFormat(meme: MemeText, format: MemeFormat): MemeText {
   };
 }
 
-export function userMessage(topic: string, format: MemeFormat): string {
-  return `Topic: ${topic}\nFormat: ${format.name}`;
+/** The last meme of the conversation, so a follow-up like "make it funnier" has something to refer to. */
+export interface PreviousMeme {
+  topText: string;
+  bottomText: string;
+}
+
+export function userMessage(topic: string, format: MemeFormat, previous?: PreviousMeme): string {
+  const context = previous
+    ? `Previous meme: "${stripLabel(previous.topText)}" / "${stripLabel(previous.bottomText)}"\n`
+    : '';
+  return `${context}Topic: ${topic}\nFormat: ${format.name}`;
 }
 
 // Worked examples are prefilled once. Each meme request is discarded after it

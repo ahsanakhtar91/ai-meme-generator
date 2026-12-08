@@ -1,295 +1,296 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from 'expo-router';
+import type { DrawerNavigationProp } from 'expo-router/drawer';
+import ColorPalette, { Fonts } from '../colors';
+import ChatHeader from '../components/ChatHeader';
+import ChatMessageList, { type PendingMeme } from '../components/ChatMessageList';
+import EditCaptionSheet, { type Caption } from '../components/EditCaptionSheet';
+import EmptyChatState from '../components/EmptyChatState';
+import MessageComposer from '../components/MessageComposer';
+import ModelLoadingScreen from '../components/ModelLoadingScreen';
+import Toast from '../components/Toast';
+import { useMemeEngine, type MemeEngine } from '../hooks/useMemeEngine';
 import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useIsFocused } from 'expo-router';
-import { models, useLLMChatSession, useTextToImage } from 'react-native-executorch';
-import type { ChatMessage } from 'react-native-executorch/llm';
-import SendIcon from '../assets/icons/send_icon.svg';
-import PauseIcon from '../assets/icons/pause_icon.svg';
-import ColorPalette from '../colors';
-import ImageMessages, { type GenerationPhase } from '../components/ImageMessages';
-import { ImageMessage } from '../components/ImageMessageItem';
-import Spinner from '../components/Spinner';
-import { captionLength, isEchoOfPrompt, isTooLong, parseMemeText } from '../utils/memeText';
-import { saveImageToCache } from '../utils/png';
-import {
-  applyFormat,
-  imagePrompt,
-  INITIAL_MESSAGES,
-  pickFormat,
-  userMessage,
-  type MemeFormat,
-} from '../utils/memePrompt';
+  lastMeme,
+  newId,
+  useConversations,
+  type MemeMessage,
+} from '../store/conversations';
+import type { PreviousMeme } from '../utils/memePrompt';
+import { deleteMemeImage } from '../utils/storage';
 
-export default function LLMScreenWrapper() {
-  const isFocused = useIsFocused();
-  return isFocused ? <LLMScreen /> : null;
+const APP_TITLE = 'Meme Generator';
+
+export default function ChatRoute() {
+  // The library has no "retry loading" call; remounting the screen reloads the
+  // models. Downloads that already finished are kept.
+  const [attempt, setAttempt] = useState(0);
+  return <ChatScreen key={attempt} onRetryModels={() => setAttempt((n) => n + 1)} />;
 }
 
-const TEXT_MODEL = models.llm.GEMMA4_E2B.DEFAULT;
-const IMAGE_MODEL = models.textToImage.SDXS_512_DREAMSHAPER.DEFAULT;
-
-function messageText(message: ChatMessage | undefined): string {
-  if (!message?.content) return '';
-  if (typeof message.content === 'string') return message.content;
-  return message.content.filter((part): part is string => typeof part === 'string').join('');
+interface Pending extends PendingMeme {
+  conversationId: string;
 }
 
-function LLMScreen() {
-  const insets = useSafeAreaInsets();
-  const [isTextInputFocused, setIsTextInputFocused] = useState(false);
-  const [userInput, setUserInput] = useState('');
-  const [chatHistory, setChatHistory] = useState<ImageMessage[]>([]);
-  const [phase, setPhase] = useState<GenerationPhase>('idle');
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
-  const containerRef = useRef<React.ComponentRef<typeof View>>(null);
-  const userStoppedRef = useRef(false);
+interface RunOptions {
+  conversationId: string;
+  request: string;
+  previous?: PreviousMeme;
+  /** Regenerate: the new meme takes this one's place. */
+  replaceMessage?: MemeMessage;
+  /** Variation: keep this meme's caption and draw a new picture. */
+  keepCaption?: MemeMessage;
+}
 
-  const textLLM = useLLMChatSession(TEXT_MODEL, {
-    initialMessages: INITIAL_MESSAGES,
-    generationConfig: { temperature: 0.9, maxNewTokens: 160 },
-  });
-  const imageModel = useTextToImage(IMAGE_MODEL);
+function ChatScreen({ onRetryModels }: { onRetryModels: () => void }) {
+  const navigation = useNavigation<DrawerNavigationProp<{ index: undefined }>>();
+  const engine = useMemeEngine();
+  const { loaded, active, create, append, replace, updateMeme, select } = useConversations();
+  const [input, setInput] = useState('');
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [editing, setEditing] = useState<{ conversationId: string; message: MemeMessage } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const isGenerating = phase !== 'idle';
-  const canSend = userInput.trim().length > 0 && !isGenerating;
+  const busy = pending !== null;
+  const modelsBusy = busy || !engine.isReady;
+  const messages = active?.messages ?? [];
+  const visiblePending = pending && pending.conversationId === active?.id ? pending : null;
 
-  const addMessage = (message: ImageMessage) => setChatHistory((prev) => [...prev, message]);
+  const notify = useCallback((text: string) => {
+    setToast(text);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 2200);
+  }, []);
 
-  /**
-   * Asks the LLM for a caption. Generation is stopped as soon as the JSON
-   * object closes: that saves time, and a stopped turn is dropped from the
-   * session's history, so every request starts from the same clean context.
-   * Returns null if the user pressed stop.
-   */
-  const generateCaption = async (topic: string, format: MemeFormat, temperature: number) => {
-    let reply = '';
-    let gotAnswer = false;
-    const turn = await textLLM.sendMessage!(
-      userMessage(topic, format),
-      (token) => {
-        reply += token;
-        if (!gotAnswer && reply.includes('}')) {
-          gotAnswer = true;
-          textLLM.stop?.();
-        }
-      },
-      { temperature }
-    );
-    if (userStoppedRef.current) return null;
-    if (turn.finishReason === 'stop') {
-      // Finished without closing the JSON; this turn stays in history.
-      reply = messageText([...turn.messages].reverse().find((m) => m.role === 'assistant'));
-    }
-    console.log(`Generated meme text (${format.name}):`, reply);
-    return applyFormat(parseMemeText(reply, topic), format);
-  };
-
-  const sendMessage = async () => {
-    const prompt = userInput.trim();
-    if (!prompt || isGenerating || !textLLM.sendMessage || !imageModel.generate) return;
-
-    addMessage({ role: 'user', content: prompt });
-    setUserInput('');
-    userStoppedRef.current = false;
-
+  /** Makes a meme for the request and adds it to the conversation. */
+  const run = async ({ conversationId, request, previous, replaceMessage, keepCaption }: RunOptions) => {
+    setPending({
+      conversationId,
+      phase: keepCaption ? 'image' : 'caption',
+      replaceId: replaceMessage?.id,
+      topText: keepCaption?.topText,
+      bottomText: keepCaption?.bottomText,
+    });
     try {
-      setPhase('caption');
-      const format = pickFormat();
-      let meme = await generateCaption(prompt, format, 0.9);
-      const echoed = meme !== null && isEchoOfPrompt(meme, prompt);
-      if (meme && (echoed || isTooLong(meme))) {
-        console.log(echoed ? 'Caption repeats the prompt, retrying' : 'Caption too long, retrying');
-        // A different format gives the model a fresh angle on the topic.
-        const retry = await generateCaption(prompt, pickFormat(format), 0.9);
-        if (retry === null) return;
-        // An echo is never kept; between two long captions, keep the shorter.
-        if (echoed || captionLength(retry) < captionLength(meme)) meme = retry;
-      }
-      if (!meme) return;
+      const meme = keepCaption
+        ? { topText: keepCaption.topText, bottomText: keepCaption.bottomText, scene: keepCaption.scene }
+        : await engine.writeCaption(request, previous);
+      if (!meme) return; // Stopped by the user.
 
-      setPhase('image');
-      const image = await imageModel.generate(imagePrompt(meme.scene));
-      const imageUri = await saveImageToCache(image);
+      setPending((p) => p && { ...p, phase: 'image', topText: meme.topText, bottomText: meme.bottomText });
+      const imageFile = await engine.drawPicture(meme.scene);
 
-      addMessage({
+      const message: MemeMessage = {
+        id: newId(),
         role: 'assistant',
-        content: '',
-        image: imageUri,
-        topText: meme.topText,
-        bottomText: meme.bottomText,
-      });
+        kind: 'meme',
+        imageFile,
+        ...meme,
+        request,
+        previous,
+        createdAt: Date.now(),
+      };
+      if (replaceMessage) {
+        replace(conversationId, replaceMessage.id, message);
+        deleteMemeImage(replaceMessage.imageFile);
+      } else {
+        append(conversationId, message);
+      }
     } catch (e) {
       console.error('Error generating:', e);
-      addMessage({
+      const reason = e instanceof Error ? e.message : 'Unknown error';
+      append(conversationId, {
+        id: newId(),
         role: 'assistant',
-        content: `Error generating: ${e instanceof Error ? e.message : 'Unknown error'}`,
+        kind: 'error',
+        text: `Couldn’t make that meme. ${reason}`,
+        request,
+        previous,
+        createdAt: Date.now(),
       });
     } finally {
-      setPhase('idle');
+      setPending(null);
     }
   };
 
-  const stopGenerating = () => {
-    userStoppedRef.current = true;
-    textLLM.stop?.();
+  const send = (text: string) => {
+    const request = text.replace(/\s+/g, ' ').trim();
+    if (!request || busy || !engine.isReady) return;
+    // A follow-up such as "make it funnier" refers to the chat's latest meme.
+    const latest = lastMeme(active);
+    const previous = latest && { topText: latest.topText, bottomText: latest.bottomText };
+    const conversationId = active?.id ?? create(request);
+    append(conversationId, { id: newId(), role: 'user', text: text.trim(), createdAt: Date.now() });
+    setInput('');
+    run({ conversationId, request, previous });
   };
 
-  if (!textLLM.isReady || !imageModel.isReady) {
-    const error = textLLM.error ?? imageModel.error;
-    return (
-      <Spinner
-        visible
-        imageProgress={imageModel.downloadProgress}
-        textProgress={textLLM.downloadProgress}
-        textContent={error ? `Failed to load models: ${String(error)}` : undefined}
+  // The meme cards are memoized; route their actions through a ref so the
+  // callbacks stay stable while typing re-renders the screen.
+  const current = useRef({ run, engine, active, busy });
+  current.current = { run, engine, active, busy };
+
+  /** The open conversation, if the models are free to work on it. */
+  const conversationForModels = () => {
+    const { busy: isBusy, engine: models, active: conversation } = current.current;
+    return !isBusy && models.isReady ? conversation : null;
+  };
+
+  const onRegenerate = useCallback((message: MemeMessage) => {
+    const conversation = conversationForModels();
+    if (!conversation) return;
+    current.current.run({
+      conversationId: conversation.id,
+      request: message.request,
+      previous: message.previous,
+      replaceMessage: message,
+    });
+  }, []);
+
+  const onVariation = useCallback((message: MemeMessage) => {
+    const conversation = conversationForModels();
+    if (!conversation) return;
+    current.current.run({
+      conversationId: conversation.id,
+      request: message.request,
+      previous: message.previous,
+      keepCaption: message,
+    });
+  }, []);
+
+  const onRetry = useCallback((request: string, previous?: PreviousMeme) => {
+    const conversation = conversationForModels();
+    if (!conversation) return;
+    current.current.run({ conversationId: conversation.id, request, previous });
+  }, []);
+
+  const onEditCaption = useCallback((message: MemeMessage) => {
+    const conversation = current.current.active;
+    if (conversation) setEditing({ conversationId: conversation.id, message });
+  }, []);
+
+  const saveCaption = (caption: Caption) => {
+    if (editing) updateMeme(editing.conversationId, editing.message.id, caption);
+    setEditing(null);
+  };
+
+  const openHistory = () => {
+    Keyboard.dismiss();
+    navigation.openDrawer();
+  };
+
+  const startNewChat = () => {
+    select(null);
+    setInput('');
+  };
+
+  let placeholder = 'Describe the meme you want to create…';
+  if (!engine.isReady) placeholder = 'Waiting for the AI models…';
+  else if (lastMeme(active)) placeholder = 'Ask for changes, or a new meme…';
+
+  const modelsFailed = engine.text.state === 'error' || engine.image.state === 'error';
+  let content = null;
+  if (loaded && messages.length === 0 && !visiblePending) {
+    content = engine.isReady ? (
+      <EmptyChatState onPick={send} />
+    ) : (
+      <ModelLoadingScreen text={engine.text} image={engine.image} onRetry={onRetryModels} />
+    );
+  } else if (loaded) {
+    content = (
+      <ChatMessageList
+        // A fresh list per chat, so only messages added while it is open animate in.
+        key={active?.id}
+        messages={messages}
+        pending={visiblePending}
+        modelsBusy={modelsBusy}
+        onRegenerate={onRegenerate}
+        onVariation={onVariation}
+        onEditCaption={onEditCaption}
+        onRetry={onRetry}
+        onNotify={notify}
       />
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={keyboardOffset}
-    >
-      <View
-        ref={containerRef}
-        style={styles.container}
-        // The header sits above this screen; the keyboard offset is wherever
-        // this screen starts on the window.
-        onLayout={() =>
-          containerRef.current?.measureInWindow((_x, y) => setKeyboardOffset(y))
-        }
-      >
-        <View style={styles.chatContainer}>
-          {chatHistory.length === 0 && !isGenerating ? (
-            <View style={styles.helloMessageContainer}>
-              <Text style={styles.helloText}>Meme Generator</Text>
-              <Text style={styles.bottomHelloText}>
-                Describe a topic and get a meme{'\n'}with an AI-written caption and picture
-              </Text>
-            </View>
-          ) : (
-            <ImageMessages chatHistory={chatHistory} phase={phase} />
-          )}
+    <View style={styles.screen}>
+      <ChatHeader
+        title={active?.title ?? APP_TITLE}
+        onOpenHistory={openHistory}
+        onNewChat={startNewChat}
+        newChatDisabled={!active}
+      />
+      <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.content}>
+          {content}
+          <Toast message={toast} />
         </View>
+        {/* In an open chat the loading card is not shown; say why sending is off. */}
+        {!engine.isReady && messages.length > 0 && (
+          <ModelStatusLine engine={engine} failed={modelsFailed} onRetry={onRetryModels} />
+        )}
+        <MessageComposer
+          value={input}
+          onChangeText={setInput}
+          onSend={() => send(input)}
+          onStop={engine.stop}
+          phase={pending?.phase ?? null}
+          disabled={!engine.isReady}
+          placeholder={placeholder}
+        />
+      </KeyboardAvoidingView>
+      <EditCaptionSheet
+        caption={editing?.message ?? null}
+        onSave={saveCaption}
+        onClose={() => setEditing(null)}
+      />
+    </View>
+  );
+}
 
-        <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-          <TextInput
-            style={[
-              styles.textInput,
-              { borderColor: isTextInputFocused ? ColorPalette.accent : 'rgba(0, 212, 255, 0.3)' },
-            ]}
-            value={userInput}
-            onChangeText={setUserInput}
-            onFocus={() => setIsTextInputFocused(true)}
-            onBlur={() => setIsTextInputFocused(false)}
-            placeholder="A topic, e.g. Monday mornings"
-            placeholderTextColor={ColorPalette.textMuted}
-            editable={!isGenerating}
-            multiline
-            maxLength={200}
-            autoCorrect={false}
-            returnKeyType="send"
-            submitBehavior="submit"
-            onSubmitEditing={sendMessage}
-          />
-          {phase === 'caption' ? (
-            <TouchableOpacity style={styles.actionButton} onPress={stopGenerating}>
-              <PauseIcon height={22} width={22} fill={ColorPalette.accent} />
-            </TouchableOpacity>
-          ) : phase === 'image' ? (
-            <View style={styles.actionButton}>
-              <ActivityIndicator color={ColorPalette.accent} />
-            </View>
-          ) : (
-            <TouchableOpacity
-              style={[styles.actionButton, !canSend && styles.actionButtonDisabled]}
-              onPress={sendMessage}
-              disabled={!canSend}
-            >
-              <SendIcon height={22} width={22} fill={ColorPalette.accent} />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-    </KeyboardAvoidingView>
+function ModelStatusLine({ engine, failed, onRetry }: { engine: MemeEngine; failed: boolean; onRetry: () => void }) {
+  if (failed) {
+    return (
+      <Pressable accessibilityRole="button" onPress={onRetry} style={styles.statusLine}>
+        <Text style={[styles.statusText, styles.statusError]}>The AI models failed to load · Tap to retry</Text>
+      </Pressable>
+    );
+  }
+  const downloading = [engine.text, engine.image].filter((m) => m.state === 'downloading');
+  const progress = downloading.length
+    ? ` ${Math.floor(downloading.reduce((sum, m) => sum + m.progress, 0) / downloading.length)}%`
+    : '';
+  return (
+    <View style={styles.statusLine}>
+      <Text style={styles.statusText}>Loading the AI models…{progress}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: ColorPalette.background,
   },
-  chatContainer: {
+  body: {
     flex: 1,
-    width: '100%',
   },
-  helloMessageContainer: {
+  content: {
     flex: 1,
+  },
+  statusLine: {
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingTop: 8,
   },
-  helloText: {
-    fontFamily: 'medium',
-    fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 12,
-    color: ColorPalette.accent,
+  statusText: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    color: ColorPalette.textMuted,
   },
-  bottomHelloText: {
-    fontFamily: 'regular',
-    fontSize: 16,
-    lineHeight: 26,
-    textAlign: 'center',
-    color: ColorPalette.textSecondary,
-    paddingHorizontal: 20,
-  },
-  inputBar: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    paddingTop: 10,
-    paddingHorizontal: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(0, 212, 255, 0.1)',
-  },
-  textInput: {
-    flex: 1,
-    minHeight: 44,
-    maxHeight: 120,
-    borderWidth: 1.5,
-    borderRadius: 22,
-    fontFamily: 'regular',
-    fontSize: 16,
-    lineHeight: 20,
-    color: ColorPalette.textPrimary,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    paddingHorizontal: 16,
-    // Explicit vertical padding: iOS multiline inputs otherwise add their own top inset.
-    paddingTop: 11,
-    paddingBottom: 11,
-  },
-  actionButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0, 212, 255, 0.12)',
-  },
-  actionButtonDisabled: {
-    opacity: 0.35,
+  statusError: {
+    color: ColorPalette.danger,
   },
 });

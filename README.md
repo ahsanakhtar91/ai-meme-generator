@@ -15,12 +15,14 @@ A **React Native** mobile app that generates memes using **on-device AI inferenc
 - **On-Device AI Inference** - All AI models run locally on your device for privacy and offline capability
 - **AI Text Generation** - Uses Gemma 4 E2B to write short, witty meme captions based on your prompt; captions that just repeat the prompt or run too long are regenerated
 - **AI Image Generation** - Uses SDXS-512 DreamShaper (single-step Stable Diffusion) to create meme images directly on your phone
-- **Chat Interface** - Simple conversational UI to describe your meme idea and get instant results
+- **Chat Interface** - Ask for a meme, then follow up ("make it funnier", "now about cats") in the same chat
+- **Meme Actions** - Regenerate, edit the caption, draw a new picture for the same caption, save to Photos or share
+- **Conversation History** - Earlier chats and their memes are kept on the device and can be reopened from the side menu
 - **Cross-Platform** - Works on both iOS and Android
 
 ## How It Works
 
-1. **Describe your meme** - Enter a prompt describing the meme you want to create
+1. **Describe your meme** - Type a topic or pick a suggestion; later messages can ask for changes to the last meme
 2. **AI generates text** - Gemma 4 fills in a classic meme format (Expectation / Reality, POV, Me / Also me, or setup / punchline) with up to 6 words per line, plus a short description of the picture
 3. **AI generates image** - SDXS draws that picture as a photo in a single diffusion step
 4. **View your meme** - The generated image is displayed with the captions overlaid, shrunk to fit two lines so most of the picture stays visible
@@ -72,16 +74,31 @@ On first launch, the app downloads the AI models (about 3.5 to 4 GB in total, so
 
 ```
 app/
-├── index.tsx          # Main screen with chat UI and AI integration
-├── _layout.tsx        # App navigation layout
+├── index.tsx              # Chat screen: sends requests, runs generation, handles meme actions
+├── _layout.tsx            # Drawer navigation with the conversation history
 components/
-├── ImageMessages.tsx  # Chat message list for meme display
-├── ImageMessageItem.tsx # Individual meme message component
-├── Spinner.tsx        # Loading indicator with download progress
+├── ChatHeader.tsx         # History button, title and new-chat button
+├── ChatMessageList.tsx    # Messages, plus the in-progress meme
+├── UserMessage.tsx        # The user's message bubble
+├── AssistantMessage.tsx   # Text and error replies, with "Try again"
+├── GeneratedMemeCard.tsx  # A meme with its actions; placeholder while generating
+├── MemeCanvas.tsx         # The picture with captions (also what gets saved or shared)
+├── MessageComposer.tsx    # Auto-growing input with send and stop
+├── EmptyChatState.tsx     # Welcome screen with suggested prompts
+├── ModelLoadingScreen.tsx # Download and load status of both models, with retry
+├── ConversationDrawer.tsx # Conversation history
+├── EditCaptionSheet.tsx   # Edits a meme's top and bottom text
+├── GenerationIndicator.tsx, ImagePlaceholder.tsx, Toast.tsx, IconButton.tsx, icons.tsx
+hooks/
+├── useMemeEngine.ts       # Loads the models and turns a request into a caption and a picture
+store/
+├── conversations.tsx      # Conversations and messages, saved as JSON on the device
 utils/
-├── memePrompt.ts      # Meme formats, LLM examples and the image prompt
-├── memeText.ts        # Parses and checks the LLM reply: top/bottom text and a scene
-├── png.ts             # Encodes generated pixels to PNG for display
+├── memePrompt.ts          # Meme formats, LLM examples, follow-up context and the image prompt
+├── memeText.ts            # Parses and checks the LLM reply: top/bottom text and a scene
+├── png.ts                 # Encodes generated pixels to PNG
+├── storage.ts             # Stores meme images and conversations in the documents folder
+├── shareMeme.ts           # Captures a meme with its captions to save or share
 ```
 
 ## License
