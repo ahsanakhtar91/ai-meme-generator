@@ -1,6 +1,6 @@
 # AI Meme Generator
 
-A **React Native** mobile app that generates memes using **on-device AI inference** (**Local AI**) powered by **Meta's ExecuTorch** runtime (`react-native-executorch` lib). Combines the **LFM2.5** LLM for text generation and **SDXS** (a fast, single-step Stable Diffusion model) for image generation - all running locally on **iOS** and **Android**. No cloud APIs, runs fully offline, privacy-first.
+A **React Native** mobile app that generates memes using **on-device AI inference** (**Local AI**) powered by **Meta's ExecuTorch** runtime (`react-native-executorch` lib). Combines the **Gemma 4** LLM for text generation and **SDXS** (a fast, single-step Stable Diffusion model) for image generation - all running locally on **iOS** and **Android**. No cloud APIs, runs fully offline, privacy-first.
 
 <p align="center">
   <img height="350" alt="Loading Screen" src="https://github.com/user-attachments/assets/1eadac66-6e3c-41c6-a820-d1fecf202815" />
@@ -13,7 +13,7 @@ A **React Native** mobile app that generates memes using **on-device AI inferenc
 ## Features
 
 - **On-Device AI Inference** - All AI models run locally on your device for privacy and offline capability
-- **AI Text Generation** - Uses LFM2.5 1.2B Instruct to write short, witty meme captions based on your prompt; captions that just repeat the prompt or run too long are regenerated
+- **AI Text Generation** - Uses Gemma 4 E2B to write short, witty meme captions based on your prompt; captions that just repeat the prompt or run too long are regenerated
 - **AI Image Generation** - Uses SDXS-512 DreamShaper (single-step Stable Diffusion) to create meme images directly on your phone
 - **Chat Interface** - Simple conversational UI to describe your meme idea and get instant results
 - **Cross-Platform** - Works on both iOS and Android
@@ -21,21 +21,21 @@ A **React Native** mobile app that generates memes using **on-device AI inferenc
 ## How It Works
 
 1. **Describe your meme** - Enter a prompt describing the meme you want to create
-2. **AI generates text** - LFM2.5 writes the top and bottom text (up to 6 words each), plus a short description of the picture
-3. **AI generates image** - SDXS draws that picture in a single diffusion step
-4. **View your meme** - The generated image is displayed with the captions overlaid, auto-sized so they never cover the picture
+2. **AI generates text** - Gemma 4 fills in a classic meme format (Expectation / Reality, POV, Me / Also me, or setup / punchline) with up to 6 words per line, plus a short description of the picture
+3. **AI generates image** - SDXS draws that picture as a photo in a single diffusion step
+4. **View your meme** - The generated image is displayed with the captions overlaid, shrunk to fit two lines so most of the picture stays visible
 
 ## Tech Stack
 
 - **React Native 0.88** with **Expo SDK 58**
 - **[react-native-executorch](https://github.com/software-mansion/react-native-executorch)** 0.11 - On-device AI inference
-- **LFM2.5 1.2B Instruct** (Liquid AI) - Text generation model
+- **Gemma 4 E2B** (Google) - Text generation model
 - **SDXS-512 DreamShaper** - Single-step text-to-image model
 - **TypeScript** for type safety
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 22.13+ (or 24.3+)
 - Yarn
 - Xcode (for iOS development; iOS 17+ device or simulator)
 - Android Studio (for Android development; Android 8.0 / API 26+)
@@ -66,7 +66,7 @@ yarn expo run:android
 
 ## First Launch
 
-On first launch, the app downloads the AI models (several hundred MB). This is a one-time download - subsequent launches will use the cached models. A loading spinner shows the download progress for both the text and image models.
+On first launch, the app downloads the AI models (about 3.5 to 4 GB in total, so use Wi-Fi). This is a one-time download - subsequent launches will use the cached models. A loading spinner shows the download progress for both the text and image models.
 
 ## Architecture
 
@@ -79,6 +79,7 @@ components/
 ├── ImageMessageItem.tsx # Individual meme message component
 ├── Spinner.tsx        # Loading indicator with download progress
 utils/
+├── memePrompt.ts      # Meme formats, LLM examples and the image prompt
 ├── memeText.ts        # Parses and checks the LLM reply: top/bottom text and a scene
 ├── png.ts             # Encodes generated pixels to PNG for display
 ```

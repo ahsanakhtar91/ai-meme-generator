@@ -8,8 +8,13 @@ export interface MemeText {
 /** Longest line, in words, that still reads well on a meme. */
 export const MAX_LINE_WORDS = 6;
 
+// A format label at the start of a line: "NOBODY:", "POV:", "ALSO ME AT 3AM:".
+const LABEL = /^[A-Z0-9' ]{1,20}:\s*/i;
+const stripLabel = (line: string) => line.replace(LABEL, '');
+
 const words = (text: string) => text.toLowerCase().match(/[a-z0-9']+/g) ?? [];
-const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+/** Words in a line, not counting its format label. */
+const wordCount = (line: string) => stripLabel(line).split(/\s+/).filter(Boolean).length;
 
 /**
  * True when the caption adds nothing beyond the user's own words, e.g. prompt
@@ -17,7 +22,7 @@ const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
  */
 export function isEchoOfPrompt(meme: MemeText, userPrompt: string): boolean {
   const promptWords = new Set(words(userPrompt));
-  const captionWords = words(`${meme.topText} ${meme.bottomText}`);
+  const captionWords = words(`${stripLabel(meme.topText)} ${stripLabel(meme.bottomText)}`);
   return captionWords.every((word) => promptWords.has(word));
 }
 
@@ -39,6 +44,14 @@ const BREAK_WORDS = ['BUT', 'WHEN', 'THEN', 'AND', 'WHILE', 'BECAUSE', 'SO'];
  * preferring punctuation or a word like "BUT" near the middle.
  */
 function splitLine(line: string): [string, string] {
+  // "NOBODY: ME: ..." or "EXPECTATION: ... REALITY: ...": split before the second label.
+  const secondLabel = line
+    .slice(1)
+    .search(/\s(?:ALSO ME|ME|REALITY|THEM|NOBODY)\b[^:]{0,12}:/);
+  if (secondLabel >= 0) {
+    return [line.slice(0, secondLabel + 1).trim(), line.slice(secondLabel + 1).trim()];
+  }
+
   const tokens = line.split(/\s+/).filter(Boolean);
   const mid = tokens.length / 2;
   let best = Math.ceil(mid);

@@ -21,51 +21,22 @@ import { ImageMessage } from '../components/ImageMessageItem';
 import Spinner from '../components/Spinner';
 import { captionLength, isEchoOfPrompt, isTooLong, parseMemeText } from '../utils/memeText';
 import { saveImageToCache } from '../utils/png';
+import {
+  applyFormat,
+  imagePrompt,
+  INITIAL_MESSAGES,
+  pickFormat,
+  userMessage,
+  type MemeFormat,
+} from '../utils/memePrompt';
 
 export default function LLMScreenWrapper() {
   const isFocused = useIsFocused();
   return isFocused ? <LLMScreen /> : null;
 }
 
-const TEXT_MODEL = models.llm.LFM2_5_1_2B.DEFAULT;
+const TEXT_MODEL = models.llm.GEMMA4_E2B.DEFAULT;
 const IMAGE_MODEL = models.textToImage.SDXS_512_DREAMSHAPER.DEFAULT;
-
-const SYSTEM_PROMPT = `You are a witty meme writer. The user gives a topic; you write a funny meme about it.
-Reply with ONLY one JSON object and nothing else:
-{"top": "...", "bottom": "...", "scene": "..."}
-- "top": sets up a relatable situation about the topic (at most 6 words).
-- "bottom": the punchline, an unexpected twist on the top line (at most 6 words).
-- Keep it short and punchy: a meme is read in one second.
-- Never just repeat or rephrase the topic. Every meme needs a joke.
-- "scene": what the picture shows, for an image generator: a subject, an action, a setting and a mood. No text or letters in the picture.`;
-
-// Worked examples teach the small model the format and the kind of joke. They
-// are prefilled once; each meme request is then discarded after it's answered
-// (see generateCaption), so the model never imitates its own earlier answers.
-const EXAMPLES: [string, string][] = [
-  [
-    'mondays',
-    '{"top": "ME ON FRIDAY: SEE YOU MONDAY", "bottom": "ME ON MONDAY: WHO ARE YOU", "scene": "an exhausted office worker slumped over a desk under a huge pile of papers, harsh morning light"}',
-  ],
-  [
-    'coding',
-    '{"top": "IT WORKS ON MY MACHINE", "bottom": "THEN WE SHIP YOUR MACHINE", "scene": "a smug programmer proudly holding up a dusty desktop computer in a messy office"}',
-  ],
-  [
-    'gym',
-    '{"top": "PAID FOR THE GYM ALL YEAR", "bottom": "MY BEST WORKOUT WAS CANCELLING IT", "scene": "a man asleep on a couch in gym clothes surrounded by snacks, cozy living room"}',
-  ],
-];
-
-const INITIAL_MESSAGES: ChatMessage[] = [
-  { role: 'system', content: SYSTEM_PROMPT },
-  ...EXAMPLES.flatMap(([topic, answer]): ChatMessage[] => [
-    { role: 'user', content: topic },
-    { role: 'assistant', content: answer },
-  ]),
-];
-
-const IMAGE_STYLE = 'funny meme photo, expressive faces, high detail, sharp focus';
 
 function messageText(message: ChatMessage | undefined): string {
   if (!message?.content) return '';
@@ -100,11 +71,11 @@ function LLMScreen() {
    * session's history, so every request starts from the same clean context.
    * Returns null if the user pressed stop.
    */
-  const generateCaption = async (prompt: string, temperature: number) => {
+  const generateCaption = async (topic: string, format: MemeFormat, temperature: number) => {
     let reply = '';
     let gotAnswer = false;
     const turn = await textLLM.sendMessage!(
-      prompt,
+      userMessage(topic, format),
       (token) => {
         reply += token;
         if (!gotAnswer && reply.includes('}')) {
@@ -119,8 +90,8 @@ function LLMScreen() {
       // Finished without closing the JSON; this turn stays in history.
       reply = messageText([...turn.messages].reverse().find((m) => m.role === 'assistant'));
     }
-    console.log('Generated meme text:', reply);
-    return parseMemeText(reply, prompt);
+    console.log(`Generated meme text (${format.name}):`, reply);
+    return applyFormat(parseMemeText(reply, topic), format);
   };
 
   const sendMessage = async () => {
@@ -133,11 +104,13 @@ function LLMScreen() {
 
     try {
       setPhase('caption');
-      let meme = await generateCaption(prompt, 0.9);
+      const format = pickFormat();
+      let meme = await generateCaption(prompt, format, 0.9);
       const echoed = meme !== null && isEchoOfPrompt(meme, prompt);
       if (meme && (echoed || isTooLong(meme))) {
         console.log(echoed ? 'Caption repeats the prompt, retrying' : 'Caption too long, retrying');
-        const retry = await generateCaption(prompt, echoed ? 1.1 : 0.9);
+        // A different format gives the model a fresh angle on the topic.
+        const retry = await generateCaption(prompt, pickFormat(format), 0.9);
         if (retry === null) return;
         // An echo is never kept; between two long captions, keep the shorter.
         if (echoed || captionLength(retry) < captionLength(meme)) meme = retry;
@@ -145,7 +118,7 @@ function LLMScreen() {
       if (!meme) return;
 
       setPhase('image');
-      const image = await imageModel.generate(`${meme.scene}, ${IMAGE_STYLE}`);
+      const image = await imageModel.generate(imagePrompt(meme.scene));
       const imageUri = await saveImageToCache(image);
 
       addMessage({
@@ -221,7 +194,7 @@ function LLMScreen() {
             onChangeText={setUserInput}
             onFocus={() => setIsTextInputFocused(true)}
             onBlur={() => setIsTextInputFocused(false)}
-            placeholder="Describe your meme idea..."
+            placeholder="A topic, e.g. Monday mornings"
             placeholderTextColor={ColorPalette.textMuted}
             editable={!isGenerating}
             multiline
