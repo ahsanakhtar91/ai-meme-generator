@@ -12,6 +12,19 @@ A **React Native** mobile app that generates memes using **on-device AI inferenc
   <img height="400" alt="Sidebar (preserved chats)" src="https://github.com/user-attachments/assets/f59eb525-2251-4d64-8ca6-87abd6a3e16b" />
 </p>
 
+## Try It Out
+
+Got an Android phone? Grab the app and start making memes, no setup needed.
+
+**[⬇️ Download the APK](https://drive.google.com/file/d/1VoTptGlGg0U0_MSUWs4eI5eqPtfTUt5_/view)** (68 MB)
+
+1. Open the file on your phone and allow the install when Android asks
+2. Connect to Wi-Fi for the first launch: the AI models (about 3.5 to 4 GB) download once
+3. Type a topic like "Monday mornings", then ask for changes like "make it funnier"
+4. Save your favourites to your gallery or share them with friends 😄
+
+After that first download, it all runs on your phone, even offline. Works on 64-bit phones with Android 8.0 or newer.
+
 ## Features
 
 - **On-Device AI Inference** - All AI models run locally on your device for privacy and offline capability
