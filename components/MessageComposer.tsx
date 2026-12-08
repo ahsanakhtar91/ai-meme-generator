@@ -90,6 +90,8 @@ export default function MessageComposer({
         styles.bar,
         // Above the keyboard the home-indicator inset is not needed.
         { paddingBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 12) },
+        // Android draws edge-to-edge: keep the field clear of the navigation bar.
+        Platform.OS === 'android' && !keyboardVisible && { marginBottom: insets.bottom },
       ]}
     >
       <View style={[styles.field, focused && styles.fieldFocused]}>
