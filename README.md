@@ -16,7 +16,7 @@ A **React Native** mobile app that generates memes using **on-device AI inferenc
 
 Got an Android phone? Grab the app and start making memes, no setup needed.
 
-**[⬇️ Download the APK](https://drive.google.com/file/d/1VoTptGlGg0U0_MSUWs4eI5eqPtfTUt5_/view)** (68 MB)
+**[⬇️ Download the APK](https://drive.google.com/file/d/1uPm2D3j8v1hFQvMok4iyTrXwcMchejUC/view)** (68 MB)
 
 1. Open the file on your phone and allow the install when Android asks
 2. Connect to Wi-Fi for the first launch: the AI models (about 3.5 to 4 GB) download once
