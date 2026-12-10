@@ -15,7 +15,20 @@ export interface MemeFormat {
   rule: string;
   topLabel?: string;
   bottomLabel?: string;
-  example: { topic: string; top: string; bottom: string; scene: string };
+  /**
+   * Worked answers. A small model copies the style of its examples closely, so
+   * these are the funniest, most specific lines we can write: each follows the
+   * rules in the system prompt (at most 7 words a line, the topic never named,
+   * no colons, which would read as a label) and ends on a real twist.
+   */
+  examples: MemeExample[];
+}
+
+export interface MemeExample {
+  topic: string;
+  top: string;
+  bottom: string;
+  scene: string;
 }
 
 export const MEME_FORMATS: MemeFormat[] = [
@@ -24,47 +37,89 @@ export const MEME_FORMATS: MemeFormat[] = [
     rule: 'top is what you hope will happen; bottom is the disappointing truth',
     topLabel: 'EXPECTATION:',
     bottomLabel: 'REALITY:',
-    example: {
-      topic: 'working from home',
-      top: 'SO PRODUCTIVE AT HOME',
-      bottom: 'STILL IN PAJAMAS AT 3PM',
-      scene: 'a sleepy person in pajamas on a couch with a laptop and snacks',
-    },
+    examples: [
+      {
+        topic: 'working from home',
+        top: 'FOCUSED DEEP WORK ALL DAY',
+        bottom: 'REORGANIZED THE SPICE RACK TWICE',
+        scene: 'a person in pajamas arranging spice jars in a sunny kitchen',
+      },
+      {
+        topic: 'getting fit',
+        top: 'SIX PACK BY SUMMER',
+        bottom: 'ONE PACK OF CHEESE PUFFS',
+        scene: 'a person on a couch hugging a giant bag of cheese puffs',
+      },
+    ],
   },
   {
     name: 'POV',
     rule: 'top is a relatable situation, written to "you"; bottom is the painful consequence',
     topLabel: 'POV:',
-    example: {
-      topic: 'group projects',
-      top: 'YOU DID THE WHOLE PROJECT',
-      bottom: 'THEY ALL GET THE SAME GRADE',
-      scene: 'an exhausted student next to smiling classmates giving thumbs up in a classroom',
-    },
+    examples: [
+      {
+        topic: 'group projects',
+        top: 'YOU WROTE ALL 40 SLIDES',
+        bottom: 'KEVIN PRESENTS THEM LIKE HIS THESIS',
+        scene: 'a confident student presenting slides while an exhausted classmate watches',
+      },
+      {
+        topic: 'online shopping',
+        top: 'YOU ONLY NEED A PHONE CHARGER',
+        bottom: 'CART TOTAL $214, STILL NO CHARGER',
+        scene: 'a person at a laptop surrounded by a pile of delivery boxes',
+      },
+    ],
   },
   {
     name: 'ME / ALSO ME',
     rule: 'top is a good intention; bottom is you doing the exact opposite',
     topLabel: 'ME:',
     bottomLabel: 'ALSO ME:',
-    example: {
-      topic: 'sleep',
-      top: 'SLEEPING EARLY TONIGHT',
-      bottom: '3AM, ONE MORE VIDEO',
-      scene: 'a wide awake person in bed lit by a phone screen at night',
-    },
+    examples: [
+      {
+        topic: 'sleep',
+        top: 'BED BY 10, NO PHONE',
+        bottom: '3AM, LEARNING HOW SUBMARINES WORK',
+        scene: 'a wide awake person in bed at night lit by a phone screen',
+      },
+      {
+        topic: 'saving money',
+        top: 'NOT SPENDING A PENNY THIS MONTH',
+        bottom: "$7 COFFEE BECAUSE IT'S TUESDAY",
+        scene: 'a smiling person holding a fancy iced coffee outside a cafe',
+      },
+    ],
   },
   {
     name: 'SETUP / PUNCHLINE',
     rule: 'top sets up a relatable situation; bottom is an unexpected twist',
-    example: {
-      topic: 'coding',
-      top: 'IT WORKS ON MY MACHINE',
-      bottom: 'THEN WE SHIP YOUR MACHINE',
-      scene: 'a smug programmer holding up a dusty desktop computer in a messy office',
-    },
+    examples: [
+      {
+        topic: 'coding',
+        top: 'IT WORKS ON MY MACHINE',
+        bottom: 'THEN WE SHIP YOUR MACHINE',
+        scene: 'a smug programmer holding up a dusty desktop computer in a messy office',
+      },
+      {
+        topic: 'video calls',
+        top: 'QUICK CALL, FIVE MINUTES TOPS',
+        bottom: 'HOUR TWO, STILL TALKING ON MUTE',
+        scene: 'a tired office worker talking to a laptop in a dim room',
+      },
+    ],
   },
 ];
+
+/** A worked follow-up: asked to improve a meme, the answer is a new joke, not the old lines. */
+const FOLLOW_UP_EXAMPLE = {
+  format: 'SETUP / PUNCHLINE',
+  previous: { topText: 'FRESH START THIS WEEK', bottomText: 'SAME OLD MESS BY TUESDAY' },
+  topic: 'make it funnier',
+  top: 'NEW WEEK, NEW ME',
+  bottom: 'OLD ME CALLED IN SICK',
+  scene: 'a person hiding under a blanket in bed while an alarm clock rings',
+};
 
 const SYSTEM_PROMPT = `You are a witty meme writer. The user gives a topic and a meme format; you write a funny meme about the topic in that format.
 Reply with ONLY one JSON object and nothing else:
@@ -75,7 +130,7 @@ ${MEME_FORMATS.map((f) => `- ${f.name}: ${f.rule}.`).join('\n')}
 
 Rules:
 - Write only the words of each line; never add labels like "POV:" or "ME:".
-- At most 6 words per line. A meme is read in one second.
+- At most 7 words per line. A meme is read in one second.
 - Never name the topic in a line; the reader should recognise it from the situation.
 - Be oddly specific: a number, a time, an object, an excuse or an embarrassing habit. Vague lines like "SO MUCH CHAOS" or "IT'S A LIE" are not jokes.
 - The bottom line must surprise: it is the twist, not a restatement of the top line.
@@ -110,21 +165,29 @@ export function userMessage(topic: string, format: MemeFormat, previous?: Previo
   return `${context}Topic: ${topic}\nFormat: ${format.name}`;
 }
 
-// Worked examples are prefilled once. Each meme request is discarded after it
-// is answered, so the model never imitates its own earlier answers.
+const exampleTurn = (request: string, example: Omit<MemeExample, 'topic'>): ChatMessage[] => [
+  { role: 'user', content: request },
+  {
+    role: 'assistant',
+    content: JSON.stringify({ top: example.top, bottom: example.bottom, scene: example.scene }),
+  },
+];
+
+// Worked examples are prefilled once, when the model loads, so their length
+// does not slow down each meme. Each meme request is discarded after it is
+// answered, so the model never imitates its own earlier answers. The formats
+// take turns, so no single format always comes last.
+const followUpFormat = MEME_FORMATS.find((f) => f.name === FOLLOW_UP_EXAMPLE.format)!;
 export const INITIAL_MESSAGES: ChatMessage[] = [
   { role: 'system', content: SYSTEM_PROMPT },
-  ...MEME_FORMATS.flatMap((format): ChatMessage[] => [
-    { role: 'user', content: userMessage(format.example.topic, format) },
-    {
-      role: 'assistant',
-      content: JSON.stringify({
-        top: format.example.top,
-        bottom: format.example.bottom,
-        scene: format.example.scene,
-      }),
-    },
-  ]),
+  ...MEME_FORMATS.flatMap((format) => exampleTurn(userMessage(format.examples[0].topic, format), format.examples[0])),
+  ...exampleTurn(
+    userMessage(FOLLOW_UP_EXAMPLE.topic, followUpFormat, FOLLOW_UP_EXAMPLE.previous),
+    FOLLOW_UP_EXAMPLE
+  ),
+  ...MEME_FORMATS.flatMap((format) =>
+    format.examples.slice(1).flatMap((example) => exampleTurn(userMessage(example.topic, format), example))
+  ),
 ];
 
 /** A random format, different from `exclude` when there is a choice. */

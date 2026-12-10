@@ -6,7 +6,7 @@ export interface MemeText {
 }
 
 /** Longest line, in words, that still reads well on a meme. */
-export const MAX_LINE_WORDS = 6;
+export const MAX_LINE_WORDS = 7;
 
 // A format label at the start of a line: "NOBODY:", "POV:", "ALSO ME AT 3AM:".
 const LABEL = /^[A-Z0-9' ]{1,20}:\s*/i;
@@ -34,6 +34,62 @@ export function isTooLong(meme: MemeText): boolean {
 /** Total caption length in words; used to pick the shorter of two attempts. */
 export function captionLength(meme: MemeText): number {
   return wordCount(meme.topText) + wordCount(meme.bottomText);
+}
+
+// Small words that two lines share without saying the same thing.
+const FILLER = new Set(
+  'a an the is are am was be i you your my me it its to of in on at for and but so this that will'.split(' ')
+);
+const contentWords = (line: string) => words(stripLabel(line)).filter((word) => !FILLER.has(word));
+
+/** Share of `line`'s words that also appear in `other`, labels ignored. */
+function overlap(line: string, other: string): number {
+  const lineWords = words(stripLabel(line));
+  if (lineWords.length === 0) return 0;
+  const otherWords = new Set(words(stripLabel(other)));
+  return lineWords.filter((word) => otherWords.has(word)).length / lineWords.length;
+}
+
+/**
+ * True when the punchline mostly restates the setup, e.g. "MONDAY MORNING IS
+ * BRIGHT / MONDAY MORNING IS JUST AN ALARM". Only content words count, so a
+ * deliberate parallel like "YOUR CAT IS A PET / YOUR CAT IS A LANDLORD" passes.
+ */
+export function repeatsItself(meme: MemeText): boolean {
+  const [shorter, longer] = [contentWords(meme.topText), contentWords(meme.bottomText)].sort(
+    (a, b) => a.length - b.length
+  );
+  if (shorter.length < 2) return false;
+  const shared = shorter.filter((word) => longer.includes(word)).length;
+  return shared / shorter.length >= 0.6;
+}
+
+/**
+ * True when a follow-up ("make it funnier") reuses a line of the meme it was
+ * asked to improve, instead of writing a new joke.
+ */
+export function copiesPrevious(meme: MemeText, previous?: { topText: string; bottomText: string }): boolean {
+  if (!previous) return false;
+  return [meme.topText, meme.bottomText].some(
+    (line) => overlap(line, previous.topText) >= 0.8 || overlap(line, previous.bottomText) >= 0.8
+  );
+}
+
+/**
+ * How badly a caption fails, from 0 (no problem found) up: it echoes the
+ * prompt, copies the previous meme, repeats its own setup, or is too long.
+ * Used to retry a bad caption and to keep the better of two attempts.
+ */
+export function captionFlaw(
+  meme: MemeText,
+  userPrompt: string,
+  previous?: { topText: string; bottomText: string }
+): number {
+  if (isEchoOfPrompt(meme, userPrompt)) return 4;
+  if (copiesPrevious(meme, previous)) return 3;
+  if (repeatsItself(meme)) return 2;
+  if (isTooLong(meme)) return 1;
+  return 0;
 }
 
 // Words a punchline often starts with: a good place to split one long line.

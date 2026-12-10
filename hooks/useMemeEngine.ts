@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { models, useLLMChatSession, useTextToImage } from 'react-native-executorch';
 import type { ChatMessage } from 'react-native-executorch/llm';
-import { captionLength, isEchoOfPrompt, isTooLong, parseMemeText, type MemeText } from '../utils/memeText';
+import { captionFlaw, captionLength, parseMemeText, type MemeText } from '../utils/memeText';
 import {
   applyFormat,
   imagePrompt,
@@ -84,16 +84,18 @@ export function useMemeEngine() {
   const writeCaption = async (request: string, previous?: PreviousMeme): Promise<MemeText | null> => {
     userStoppedRef.current = false;
     const format = pickFormat();
-    let meme = await generateCaption(request, format, previous);
+    const meme = await generateCaption(request, format, previous);
     if (!meme) return null;
-    const echoed = isEchoOfPrompt(meme, request);
-    if (echoed || isTooLong(meme)) {
-      console.log(echoed ? 'Caption repeats the prompt, retrying' : 'Caption too long, retrying');
-      // A different format gives the model a fresh angle on the topic.
-      const retry = await generateCaption(request, pickFormat(format), previous);
-      if (!retry) return null;
-      // An echo is never kept; between two long captions, keep the shorter.
-      if (echoed || captionLength(retry) < captionLength(meme)) meme = retry;
+    const flaw = captionFlaw(meme, request, previous);
+    if (flaw === 0) return meme;
+    console.log(`Caption flawed (${flaw}), retrying`);
+    // A different format gives the model a fresh angle on the topic.
+    const retry = await generateCaption(request, pickFormat(format), previous);
+    if (!retry) return null;
+    // Keep the less flawed attempt; with the same flaw, the shorter one.
+    const retryFlaw = captionFlaw(retry, request, previous);
+    if (retryFlaw < flaw || (retryFlaw === flaw && captionLength(retry) < captionLength(meme))) {
+      return retry;
     }
     return meme;
   };
