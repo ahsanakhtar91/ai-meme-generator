@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from 'expo-router';
 import type { DrawerNavigationProp } from 'expo-router/drawer';
 import ColorPalette, { Fonts } from '../colors';
@@ -223,7 +223,7 @@ function ChatScreen({ onRetryModels }: { onRetryModels: () => void }) {
         onNewChat={startNewChat}
         newChatDisabled={!active}
       />
-      <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.body} behavior="padding">
         <View style={styles.content}>
           {content}
           <Toast message={toast} />
