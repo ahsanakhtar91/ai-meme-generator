@@ -123,6 +123,7 @@ function ChatScreen({ onRetryModels }: { onRetryModels: () => void }) {
     const previous = latest && { topText: latest.topText, bottomText: latest.bottomText };
     const conversationId = active?.id ?? create(request);
     append(conversationId, { id: newId(), role: 'user', text: text.trim(), createdAt: Date.now() });
+    Keyboard.dismiss();
     setInput('');
     run({ conversationId, request, previous });
   };
