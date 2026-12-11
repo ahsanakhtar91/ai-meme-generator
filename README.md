@@ -38,7 +38,7 @@ After that first download, it all runs on your phone, even offline. Works on 64-
 ## How It Works
 
 1. **Describe your meme** - Type a topic or pick a suggestion; later messages can ask for changes to the last meme
-2. **AI generates text** - Gemma 4 fills in a classic meme format (Expectation / Reality, POV, Me / Also me, or setup / punchline) with up to 6 words per line, plus a short description of the picture
+2. **AI generates text** - Gemma 4 fills in a classic meme format (Expectation / Reality, POV, Me / Also me, or setup / punchline) with up to 7 words per line, plus a short description of the picture
 3. **AI generates image** - SDXS draws that picture as a photo in a single diffusion step
 4. **View your meme** - The generated image is displayed with the captions overlaid, shrunk to fit two lines so most of the picture stays visible
 

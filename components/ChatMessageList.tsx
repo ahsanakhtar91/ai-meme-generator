@@ -1,20 +1,12 @@
-import { useCallback, useRef, type ReactElement } from 'react';
+import { useCallback, useRef } from 'react';
 import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
+import type { PendingMeme } from '../hooks/useMemeGeneration';
 import type { MemeMessage, Message } from '../store/conversations';
 import AssistantMessage from './AssistantMessage';
-import GeneratedMemeCard, { PendingMemeCard, type GenerationPhase } from './GeneratedMemeCard';
-import GenerationIndicator from './GenerationIndicator';
-import { GENERATION_STATUS } from './GeneratedMemeCard';
+import GeneratedMemeCard, { PendingMemeCard } from './GeneratedMemeCard';
+import GenerationIndicator, { GENERATION_LABEL } from './GenerationIndicator';
 import UserMessage from './UserMessage';
-
-export interface PendingMeme {
-  phase: GenerationPhase;
-  /** Set when an existing meme is being regenerated in place. */
-  replaceId?: string;
-  topText?: string;
-  bottomText?: string;
-}
 
 interface ChatMessageListProps {
   messages: Message[];
@@ -29,9 +21,10 @@ interface ChatMessageListProps {
 
 const MAX_MEME_SIZE = 440;
 const SIDE_PADDING = 16;
+const ENTER = FadeInDown.duration(260);
 
-/** Width of a meme card: the screen minus its margins, capped on tablets. */
-export function useMemeSize() {
+/** Full width minus margins, capped so memes don't balloon on tablets. */
+function useMemeSize() {
   const { width } = useWindowDimensions();
   return Math.min(width - SIDE_PADDING * 2, MAX_MEME_SIZE);
 }
@@ -48,26 +41,28 @@ export default function ChatMessageList({
 }: ChatMessageListProps) {
   const listRef = useRef<FlatList<Message>>(null);
   const memeSize = useMemeSize();
-  // Messages already there when the list appears (an opened chat) show at
-  // once; only new ones animate in.
-  const shownAt = useRef(Date.now());
+  // Anything older than the list itself was already there when the chat was
+  // opened, and appears without animating.
+  const mountedAt = useRef(Date.now());
 
-  const renderItem = useCallback(
-    ({ item }: { item: Message }) => {
-      let content: ReactElement;
-      if (item.role === 'user') {
-        content = <UserMessage text={item.text} />;
-      } else if (item.kind === 'error') {
-        content = (
+  const renderMessage = useCallback(
+    (item: Message) => {
+      if (item.role === 'user') return <UserMessage text={item.text} />;
+
+      if (item.kind === 'error') {
+        const { request, previous } = item;
+        return (
           <AssistantMessage
             text={item.text}
             isError
             retryDisabled={modelsBusy}
-            onRetry={item.request ? () => onRetry(item.request!, item.previous) : undefined}
+            onRetry={request ? () => onRetry(request, previous) : undefined}
           />
         );
-      } else if (pending?.replaceId === item.id) {
-        content = (
+      }
+
+      if (pending?.replaceId === item.id) {
+        return (
           <PendingMemeCard
             size={memeSize}
             phase={pending.phase}
@@ -75,36 +70,41 @@ export default function ChatMessageList({
             bottomText={pending.bottomText}
           />
         );
-      } else {
-        content = (
-          <GeneratedMemeCard
-            message={item}
-            size={memeSize}
-            modelsBusy={modelsBusy}
-            onRegenerate={onRegenerate}
-            onVariation={onVariation}
-            onEditCaption={onEditCaption}
-            onNotify={onNotify}
-          />
-        );
       }
-      const isNew = item.createdAt > shownAt.current;
+
       return (
-        <Animated.View entering={isNew ? FadeInDown.duration(260) : undefined} style={styles.item}>
-          {content}
-        </Animated.View>
+        <GeneratedMemeCard
+          message={item}
+          size={memeSize}
+          modelsBusy={modelsBusy}
+          onRegenerate={onRegenerate}
+          onVariation={onVariation}
+          onEditCaption={onEditCaption}
+          onNotify={onNotify}
+        />
       );
     },
     [memeSize, modelsBusy, pending, onRegenerate, onVariation, onEditCaption, onRetry, onNotify]
   );
 
-  const footer = () => {
+  const renderItem = useCallback(
+    ({ item }: { item: Message }) => (
+      <Animated.View entering={item.createdAt > mountedAt.current ? ENTER : undefined} style={styles.item}>
+        {renderMessage(item)}
+      </Animated.View>
+    ),
+    [renderMessage]
+  );
+
+  const renderFooter = () => {
+    // A regeneration renders in place of its meme, not at the bottom.
     if (!pending || pending.replaceId) return null;
+    const waitingForCaption = pending.phase === 'caption' && !pending.topText;
     return (
-      <Animated.View entering={FadeInDown.duration(260)} style={styles.item}>
-        {pending.phase === 'caption' && !pending.topText ? (
+      <Animated.View entering={ENTER} style={styles.item}>
+        {waitingForCaption ? (
           <View style={styles.thinking}>
-            <GenerationIndicator label={GENERATION_STATUS.caption} />
+            <GenerationIndicator label={GENERATION_LABEL.caption} />
           </View>
         ) : (
           <PendingMemeCard
@@ -125,15 +125,14 @@ export default function ChatMessageList({
       renderItem={renderItem}
       keyExtractor={(item) => item.id}
       extraData={pending}
-      ListFooterComponent={footer}
+      ListFooterComponent={renderFooter}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
-      // Memes are large: keep fewer of them rendered off screen.
+      // Memes are big images; keep fewer of them mounted off screen.
       initialNumToRender={6}
       windowSize={7}
-      // Keep the newest message in view as content grows (new message, status, keyboard).
       onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
     />
   );

@@ -2,12 +2,15 @@ import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { DrawerContentComponentProps } from 'expo-router/drawer';
 import ColorPalette, { Fonts, Radius } from '../colors';
-import { useConversations, type Conversation } from '../store/conversations';
+import { isMemeMessage, useConversations, type Conversation } from '../store/conversations';
 import { ChatIcon, PlusIcon } from './icons';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function relativeDate(time: number): string {
   const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0);
-  const days = Math.round((startOfDay(Date.now()) - startOfDay(time)) / 86_400_000);
+  // Rounded, not floored: a DST day is 23 or 25 hours long.
+  const days = Math.round((startOfDay(Date.now()) - startOfDay(time)) / DAY_MS);
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days < 7) return `${days} days ago`;
@@ -15,11 +18,10 @@ function relativeDate(time: number): string {
 }
 
 function memeCount(conversation: Conversation): string {
-  const count = conversation.messages.filter((m) => m.role === 'assistant' && m.kind === 'meme').length;
+  const count = conversation.messages.filter(isMemeMessage).length;
   return count === 1 ? '1 meme' : `${count} memes`;
 }
 
-/** Drawer content: start a new chat or reopen an earlier one. */
 export default function ConversationDrawer({ navigation }: DrawerContentComponentProps) {
   const insets = useSafeAreaInsets();
   const { conversations, active, select, remove } = useConversations();

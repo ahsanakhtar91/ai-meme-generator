@@ -9,7 +9,7 @@ interface MemeCanvasProps {
   uri?: string;
   topText?: string;
   bottomText?: string;
-  /** The view to capture when saving or sharing: the picture with its captions. */
+  /** Points at the view that gets captured on save and share, captions included. */
   ref?: Ref<MemeCanvasHandle>;
   /** Drawn under the captions instead of the picture, e.g. a loading placeholder. */
   children?: ReactNode;
@@ -17,12 +17,11 @@ interface MemeCanvasProps {
 
 const MAX_LINES = 2;
 const PADDING_X = 12;
-// Average width of a bold uppercase letter, and of a space, as a share of the
-// font size. Slightly generous, so the estimate errs towards a smaller font.
+// Average glyph widths as a fraction of font size, for bold uppercase. Kept a
+// little generous so any error lands on the smaller-font side.
 const LETTER_WIDTH = 0.66;
 const SPACE_WIDTH = 0.3;
 
-/** Number of lines `text` wraps to, word by word, at this font size. */
 function wrappedLines(text: string, fontSize: number, width: number): number {
   let lines = 1;
   let lineWidth = 0;
@@ -35,17 +34,16 @@ function wrappedLines(text: string, fontSize: number, width: number): number {
       lines++;
       lineWidth = wordWidth;
     }
-    // A single word wider than the line would be broken mid-word.
+    // A word wider than the line would break mid-word: treat it as not fitting.
     if (wordWidth > width) return Infinity;
   }
   return lines;
 }
 
 /**
- * The largest font size, up to `max`, at which the caption fits in 2 lines.
- * Computed here rather than left to the platform: `adjustsFontSizeToFit`
- * behaves differently on Android (no `minimumFontScale`, and a fixed line
- * height does not shrink with it), which cut long captions off with "...".
+ * Largest font size, up to `max`, that fits the caption in two lines. We can't
+ * lean on `adjustsFontSizeToFit` alone: Android ignores `minimumFontScale` and
+ * doesn't shrink a fixed line height, so long captions got cut off with "…".
  */
 export function captionFontSize(text: string, max: number, width: number): number {
   const min = Math.max(10, Math.floor(max * 0.4));
@@ -55,7 +53,7 @@ export function captionFontSize(text: string, max: number, width: number): numbe
   return min;
 }
 
-// Still let the platform shrink the text, in case a font is wider than estimated.
+// Belt and braces, in case the real glyphs run wider than the estimate.
 const FIT = { numberOfLines: MAX_LINES, adjustsFontSizeToFit: true, minimumFontScale: 0.5 } as const;
 
 function Caption({ text, size, style }: { text: string; size: number; style: object }) {
@@ -67,14 +65,13 @@ function Caption({ text, size, style }: { text: string; size: number; style: obj
   );
 }
 
-/** A square meme: the picture with the classic white captions at top and bottom. */
 export default function MemeCanvas({ size, uri, topText, bottomText, ref, children }: MemeCanvasProps) {
   const caption = [topText, bottomText].filter(Boolean).join(' / ');
 
   return (
     <View
       ref={ref}
-      // Keep this view in the native hierarchy so it can be captured.
+      // Android would otherwise flatten it away, and there'd be nothing to capture.
       collapsable={false}
       style={[styles.canvas, { width: size, height: size }]}
       accessible

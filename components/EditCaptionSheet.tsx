@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -10,14 +10,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ColorPalette, { Fonts, Radius } from '../colors';
+import type { Caption } from '../utils/memeText';
 
-export interface Caption {
-  topText: string;
-  bottomText: string;
-}
+const MAX_CAPTION_LENGTH = 80;
 
 interface EditCaptionSheetProps {
-  /** The caption being edited; null hides the sheet. */
+  /** Null hides the sheet. */
   caption: Caption | null;
   onSave: (caption: Caption) => void;
   onClose: () => void;
@@ -47,7 +45,7 @@ function CaptionField({
         selectionColor={ColorPalette.accent}
         placeholder="No text"
         placeholderTextColor={ColorPalette.textMuted}
-        maxLength={80}
+        maxLength={MAX_CAPTION_LENGTH}
         multiline
         submitBehavior="blurAndSubmit"
         accessibilityLabel={label}
@@ -56,21 +54,26 @@ function CaptionField({
   );
 }
 
-/** A bottom sheet to rewrite a meme's top and bottom text. */
+const normalize = (text: string) => text.replace(/\s+/g, ' ').trim().toUpperCase();
+
 export default function EditCaptionSheet({ caption, onSave, onClose }: EditCaptionSheetProps) {
   const insets = useSafeAreaInsets();
-  const [topText, setTopText] = useState('');
-  const [bottomText, setBottomText] = useState('');
+  const [topText, setTopText] = useState(caption?.topText ?? '');
+  const [bottomText, setBottomText] = useState(caption?.bottomText ?? '');
 
-  useEffect(() => {
+  // Reset the fields when a new caption opens. Done during render rather than
+  // in an effect, so the sheet never paints a frame with the previous text.
+  // On close the old text is kept, so it doesn't blank out mid fade.
+  const [openedFor, setOpenedFor] = useState(caption);
+  if (caption !== openedFor) {
+    setOpenedFor(caption);
     if (caption) {
       setTopText(caption.topText);
       setBottomText(caption.bottomText);
     }
-  }, [caption]);
+  }
 
-  const clean = (text: string) => text.replace(/\s+/g, ' ').trim().toUpperCase();
-  const save = () => onSave({ topText: clean(topText), bottomText: clean(bottomText) });
+  const save = () => onSave({ topText: normalize(topText), bottomText: normalize(bottomText) });
 
   return (
     <Modal visible={!!caption} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>

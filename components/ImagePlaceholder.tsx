@@ -11,7 +11,6 @@ import Animated, {
 import ColorPalette from '../colors';
 import { ImageIcon } from './icons';
 
-/** A softly pulsing surface that stands in for a picture being drawn. */
 export default function ImagePlaceholder() {
   const pulse = useSharedValue(0);
 

@@ -2,10 +2,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import type { ImageBuffer } from 'react-native-executorch/cv';
 import { encodePng } from './png';
 
-// Generated images live in the documents folder, which iOS never clears (the
-// cache folder can be purged), so saved conversations keep their pictures.
-// Only the file name is stored: the app container's absolute path can change
-// between installs and updates.
+// Documents, not caches: iOS can purge the cache folder, and old chats would
+// lose their pictures. Only file names are stored, since the container path
+// changes between installs.
 const memesDirectory = () => new Directory(Paths.document, 'memes');
 const conversationsFile = () => new File(Paths.document, 'conversations.json');
 

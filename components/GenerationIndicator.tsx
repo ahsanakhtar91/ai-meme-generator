@@ -10,6 +10,12 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import ColorPalette, { Fonts } from '../colors';
+import type { GenerationPhase } from '../hooks/useMemeGeneration';
+
+export const GENERATION_LABEL: Record<GenerationPhase, string> = {
+  caption: 'Writing the caption…',
+  image: 'Drawing the picture…',
+};
 
 function Dot({ index }: { index: number }) {
   const progress = useSharedValue(0);
@@ -33,7 +39,6 @@ function Dot({ index }: { index: number }) {
   return <Animated.View style={[styles.dot, style]} />;
 }
 
-/** Three bouncing dots with a status line, shown while the AI is working. */
 export default function GenerationIndicator({ label }: { label: string }) {
   return (
     <View style={styles.row} accessibilityRole="progressbar" accessibilityLabel={label}>

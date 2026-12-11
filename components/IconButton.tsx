@@ -14,7 +14,6 @@ interface IconButtonProps {
   fadeWhenDisabled?: boolean;
 }
 
-/** A round, icon-only button that dims and shrinks slightly while pressed. */
 export default function IconButton({
   label,
   onPress,
@@ -24,7 +23,7 @@ export default function IconButton({
   style,
   fadeWhenDisabled = true,
 }: IconButtonProps) {
-  // Pad the touch area up to 44pt, the iOS minimum.
+  // Grow the touch target to Apple's 44pt minimum without changing the look.
   const slop = Math.max(0, (44 - size) / 2);
   return (
     <Pressable

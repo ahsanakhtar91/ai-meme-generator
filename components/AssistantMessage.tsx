@@ -6,12 +6,10 @@ import { AlertIcon, RegenerateIcon } from './icons';
 interface AssistantMessageProps {
   text: string;
   isError?: boolean;
-  /** Shows a "Try again" button. */
   onRetry?: () => void;
   retryDisabled?: boolean;
 }
 
-/** A plain-text reply from the assistant: no bubble, just text on the background. */
 function AssistantMessage({ text, isError, onRetry, retryDisabled }: AssistantMessageProps) {
   return (
     <View style={styles.container}>

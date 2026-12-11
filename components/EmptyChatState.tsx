@@ -15,7 +15,6 @@ interface EmptyChatStateProps {
   onPick: (prompt: string) => void;
 }
 
-/** The welcome screen of a new chat, with a few prompts to start from. */
 export default function EmptyChatState({ onPick }: EmptyChatStateProps) {
   return (
     <ScrollView

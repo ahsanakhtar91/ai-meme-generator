@@ -1,15 +1,9 @@
-import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Keyboard,
-  Platform,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ColorPalette, { Fonts, Radius } from '../colors';
-import type { GenerationPhase } from './GeneratedMemeCard';
+import { useKeyboardVisible } from '../hooks/useKeyboardVisible';
+import type { GenerationPhase } from '../hooks/useMemeGeneration';
 import IconButton from './IconButton';
 import { ArrowUpIcon, StopIcon } from './icons';
 
@@ -18,28 +12,54 @@ interface MessageComposerProps {
   onChangeText: (text: string) => void;
   onSend: () => void;
   onStop: () => void;
-  /** What the AI is doing; null when idle. */
+  /** Null when idle. */
   phase: GenerationPhase | null;
-  /** True when the models are not loaded yet. */
+  /** The models aren't loaded yet. */
   disabled: boolean;
   placeholder: string;
 }
 
-function useKeyboardVisible() {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const ios = Platform.OS === 'ios';
-    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setVisible(true));
-    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setVisible(false));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  return visible;
+const BUTTON_SIZE = 34;
+const MAX_PROMPT_LENGTH = 200;
+
+interface ComposerButtonProps {
+  phase: GenerationPhase | null;
+  canSend: boolean;
+  onSend: () => void;
+  onStop: () => void;
 }
 
-const BUTTON_SIZE = 34;
+function ComposerButton({ phase, canSend, onSend, onStop }: ComposerButtonProps) {
+  if (phase === 'caption') {
+    return (
+      <IconButton label="Stop" onPress={onStop} size={BUTTON_SIZE} style={styles.stopButton}>
+        <StopIcon color={ColorPalette.textPrimary} size={16} />
+      </IconButton>
+    );
+  }
+
+  if (phase === 'image') {
+    // The image model is a single forward pass, so there's nothing to stop.
+    return (
+      <View style={[styles.sendButton, styles.sendButtonIdle]} accessibilityLabel="Drawing the picture">
+        <ActivityIndicator size="small" color={ColorPalette.accent} />
+      </View>
+    );
+  }
+
+  return (
+    <IconButton
+      label="Send"
+      onPress={onSend}
+      disabled={!canSend}
+      fadeWhenDisabled={false}
+      size={BUTTON_SIZE}
+      style={canSend ? styles.sendButtonActive : styles.sendButtonIdle}
+    >
+      <ArrowUpIcon color={canSend ? ColorPalette.onAccent : ColorPalette.textSecondary} size={18} strokeWidth={2.4} />
+    </IconButton>
+  );
+}
 
 export default function MessageComposer({
   value,
@@ -55,42 +75,13 @@ export default function MessageComposer({
   const [focused, setFocused] = useState(false);
   const canSend = !disabled && !phase && value.trim().length > 0;
 
-  let button;
-  if (phase === 'caption') {
-    button = (
-      <IconButton label="Stop" onPress={onStop} size={BUTTON_SIZE} style={styles.stopButton}>
-        <StopIcon color={ColorPalette.textPrimary} size={16} />
-      </IconButton>
-    );
-  } else if (phase === 'image') {
-    // A picture is a single model pass: it can't be stopped halfway.
-    button = (
-      <View style={[styles.sendButton, styles.sendButtonIdle]} accessibilityLabel="Drawing the picture">
-        <ActivityIndicator size="small" color={ColorPalette.accent} />
-      </View>
-    );
-  } else {
-    button = (
-      <IconButton
-        label="Send"
-        onPress={onSend}
-        disabled={!canSend}
-        fadeWhenDisabled={false}
-        size={BUTTON_SIZE}
-        style={canSend ? styles.sendButtonActive : styles.sendButtonIdle}
-      >
-        <ArrowUpIcon color={canSend ? ColorPalette.onAccent : ColorPalette.textSecondary} size={18} strokeWidth={2.4} />
-      </IconButton>
-    );
-  }
-
   return (
     <View
       style={[
         styles.bar,
-        // Above the keyboard the home-indicator inset is not needed.
+        // The home-indicator inset is irrelevant while the keyboard covers it.
         { paddingBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 12) },
-        // Android draws edge-to-edge: keep the field clear of the navigation bar.
+        // Edge-to-edge on Android: stay clear of the 3-button navigation bar.
         Platform.OS === 'android' && !keyboardVisible && { marginBottom: insets.bottom },
       ]}
     >
@@ -105,7 +96,7 @@ export default function MessageComposer({
           placeholderTextColor={ColorPalette.textSecondary}
           editable={!disabled}
           multiline
-          maxLength={200}
+          maxLength={MAX_PROMPT_LENGTH}
           autoCorrect
           keyboardAppearance="dark"
           selectionColor={ColorPalette.accent}
@@ -114,7 +105,9 @@ export default function MessageComposer({
           onSubmitEditing={() => canSend && onSend()}
           accessibilityLabel="Meme request"
         />
-        <View style={styles.buttonSlot}>{button}</View>
+        <View style={styles.buttonSlot}>
+          <ComposerButton phase={phase} canSend={canSend} onSend={onSend} onStop={onStop} />
+        </View>
       </View>
     </View>
   );
@@ -150,7 +143,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 21,
     color: ColorPalette.textPrimary,
-    // Explicit vertical padding: iOS multiline inputs otherwise add their own top inset.
+    // Set explicitly: iOS multiline inputs add their own top inset otherwise.
     paddingTop: 14,
     paddingBottom: 13,
   },

@@ -13,7 +13,7 @@ import ColorPalette, { Fonts, Radius } from '../colors';
 import type { ModelStatus } from '../hooks/useMemeEngine';
 import { AlertIcon, CheckIcon, ImageIcon, RegenerateIcon, TextModelIcon, type IconProps } from './icons';
 
-/** A sliding segment for work with no measurable progress, such as loading into memory. */
+/** For work with no measurable progress, like loading weights into memory. */
 function IndeterminateBar() {
   const [width, setWidth] = useState(0);
   const position = useSharedValue(0);
@@ -48,11 +48,18 @@ function ProgressBar({ progress }: { progress: number }) {
 }
 
 const STATUS_TEXT: Record<ModelStatus['state'], (status: ModelStatus) => string> = {
-  // Floor, so 99.6% is not shown as a finished 100%.
+  // Floored so 99.6% never reads as a finished 100%.
   downloading: (s) => `${Math.floor(s.progress)}%`,
   loading: () => 'Preparing…',
   ready: () => 'Ready',
   error: () => 'Failed',
+};
+
+const STATUS_COLOR: Record<ModelStatus['state'], string> = {
+  downloading: ColorPalette.textSecondary,
+  loading: ColorPalette.textSecondary,
+  ready: ColorPalette.success,
+  error: ColorPalette.danger,
 };
 
 function ModelRow({
@@ -66,15 +73,11 @@ function ModelRow({
   Icon: ComponentType<IconProps>;
   status: ModelStatus;
 }) {
-  const statusColor =
-    status.state === 'ready'
-      ? ColorPalette.success
-      : status.state === 'error'
-        ? ColorPalette.danger
-        : ColorPalette.textSecondary;
+  const statusColor = STATUS_COLOR[status.state];
+  const statusText = STATUS_TEXT[status.state](status);
 
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${name}: ${STATUS_TEXT[status.state](status)}`}>
+    <View style={styles.row} accessible accessibilityLabel={`${name}: ${statusText}`}>
       <View style={styles.rowHeader}>
         <View style={styles.iconBox}>
           <Icon color={ColorPalette.textSecondary} size={16} />
@@ -86,7 +89,7 @@ function ModelRow({
         <View style={styles.rowStatus}>
           {status.state === 'ready' && <CheckIcon color={statusColor} size={15} strokeWidth={2.5} />}
           {status.state === 'error' && <AlertIcon color={statusColor} size={15} />}
-          <Text style={[styles.rowStatusText, { color: statusColor }]}>{STATUS_TEXT[status.state](status)}</Text>
+          <Text style={[styles.rowStatusText, { color: statusColor }]}>{statusText}</Text>
         </View>
       </View>
       {status.state === 'downloading' && <ProgressBar progress={status.progress} />}
@@ -106,7 +109,6 @@ interface ModelLoadingScreenProps {
   onRetry: () => void;
 }
 
-/** Download and load status of both models, shown until they can generate. */
 export default function ModelLoadingScreen({ text, image, onRetry }: ModelLoadingScreenProps) {
   const failed = text.state === 'error' || image.state === 'error';
   return (
