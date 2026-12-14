@@ -2,6 +2,14 @@
 
 A **React Native** mobile app that generates memes using **on-device AI inference** (**Local AI**) powered by **Meta's ExecuTorch** runtime (`react-native-executorch` lib). Combines the **Gemma 4** LLM for text generation and **SDXS** (a fast, single-step Stable Diffusion model) for image generation - all running locally on **iOS** and **Android**. No cloud APIs, runs fully offline, privacy-first.
 
+**▶️ [Watch the Demo Video](https://youtu.be/Jy1LSnRUuKM)** (1.5 min)
+
+<p align="center">
+  <a href="https://youtu.be/Jy1LSnRUuKM">
+    <img width="800" alt="Watch the AI Meme Generator demo on YouTube" src="docs/demo.gif" />
+  </a>
+</p>
+
 <p align="center">
   <img height="400" alt="Loading Models" src="https://github.com/user-attachments/assets/c96a9c65-9e69-41ba-bfd1-5070187bbfd9" />
   <img height="400" alt="Home Screen" src="https://github.com/user-attachments/assets/7efc9afa-47fd-44f4-8512-cc066736fc59" />
@@ -16,7 +24,7 @@ A **React Native** mobile app that generates memes using **on-device AI inferenc
 
 Got an Android phone? Grab the app and start making memes, no setup needed.
 
-**[⬇️ Download the APK](https://drive.google.com/file/d/1uPm2D3j8v1hFQvMok4iyTrXwcMchejUC/view)** (68 MB)
+**⬇️ [Download the APK](https://drive.google.com/file/d/1uPm2D3j8v1hFQvMok4iyTrXwcMchejUC/view)** (68 MB)
 
 1. Open the file on your phone and allow the install when Android asks
 2. Connect to Wi-Fi for the first launch: the AI models (about 3.5 to 4 GB) download once
